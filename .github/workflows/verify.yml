@@ -1,0 +1,36 @@
+name: Re-verify channels
+
+# Channels die silently. This re-probes everything on a schedule and commits the
+# drop when the set of live channels changes, so the published playlists do not rot.
+on:
+  schedule:
+    - cron: '0 4 * * 1'      # Mondays 04:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Verify all channels
+        run: python3 scripts/build.py verify
+
+      - name: Commit changes if any
+        run: |
+          if git diff --quiet; then
+            echo "No change: every channel is still live."
+            exit 0
+          fi
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore: drop channels that no longer respond"
+          git push
